@@ -85,8 +85,6 @@ class KMAClient:
     ):
         if not service_key:
             raise ValueError("service_key가 비어 있습니다 (KMA_SERVICE_KEY).")
-        # 포털은 'Encoding'/'Decoding' 두 가지 키를 준다. 어느 쪽을 넣어도 되도록
-        # 디코딩해서 보관하고, 인코딩은 httpx에 맡긴다 (이중 인코딩 방지).
         self._key = unquote(service_key) if "%" in service_key else service_key
         self._base_url = base_url.rstrip("/")
         self._http = http or httpx.AsyncClient(timeout=timeout)
@@ -141,7 +139,6 @@ class KMAClient:
     @staticmethod
     def _parse(resp: httpx.Response) -> dict[str, Any]:
         text = resp.text.strip()
-        # 인증 오류 등은 dataType=JSON이어도 XML로 온다.
         if text.startswith("<"):
             code = _xml_tag(text, "returnReasonCode") or _xml_tag(text, "resultCode") or "99"
             msg = _xml_tag(text, "returnAuthMsg") or _xml_tag(text, "resultMsg") or text[:200]
@@ -177,7 +174,6 @@ class KMAClient:
         try:
             items = await self.fetch_items(OP_VILLAGE, base, grid)
         except KMANoDataError:
-            # 발표 직후 반영이 늦는 경우가 있어 한 단계 이전 발표분으로 재시도
             base = basetime.previous_village_base(base)
             items = await self.fetch_items(OP_VILLAGE, base, grid)
 
