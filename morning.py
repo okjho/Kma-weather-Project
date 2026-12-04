@@ -18,7 +18,7 @@ def fetch_json(path: str, params: dict | None = None):
     resp.raise_for_status()
     return resp.json()
 
-def distance_km(lat1, lon1, lat2, lon2) -> floaat:
+def distance_km(lat1, lon1, lat2, lon2) -> float:
     """두 좌표 사이의 거리(km)를 대략 계산한다."""
     dy = (lat2 - lat1) * 111
     dx = (lon2 - lon1) * 111 * math.cos(math.radians(lat1))
