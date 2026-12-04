@@ -14,7 +14,7 @@ DEFAULT_LAT, DEFAULT_LON = 37.5665, 126.9780
 #내 서버에 요청해서 JSON을 받는다#
 def fetch_json(path: str, params: dict | None = None):
 
-    resp = httpx.get(SERVER + path, params=params, timeout=90)
+    reesp = httpx.get(SERVER + path, params=params, timeout=90)
     resp.raise_for_status()
     return resp.json()
 
