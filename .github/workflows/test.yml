@@ -1,4 +1,3 @@
-@'
 name: tests
 
 on:
@@ -33,4 +32,3 @@ jobs:
     steps:
       - name: Trigger Render deploy
         run: curl -fsS -X POST "${{ secrets.RENDER_DEPLOY_HOOK }}"
-'@ | Set-Content -Path .github\workflows\test.yml -Encoding ascii
