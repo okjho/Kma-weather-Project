@@ -4,15 +4,12 @@ import time
 
 import httpx
 from win11toast import toast
-NAME = "준형"
+NAME = "나그네"
 
 SERVER = "https://kma-weather-project.onrender.com"
 
-#처음 알림 나올 때 쓸 이름 비어있을 시 임티만 나옴 # 
-NAME = "나그네"
-
 DEFAULT_CITY = "서울"
-DEFAULT_LAT, DEFAULT_LON = "37.5665, 126.9780"
+DEFAULT_LAT, DEFAULT_LON = 37.5665, 126.9780
 
 #내 서버에 요청해서 JSON을 받는다#
 def fetch_json(path: str, params: dict | None = None):
@@ -21,3 +18,103 @@ def fetch_json(path: str, params: dict | None = None):
     resp.raise_for_status()
     return resp.json()
 
+def distance_km(lat1, lon1, lat2, lon2) -> float:
+    """두 좌표 사이의 거리(km)를 대략 계산한다."""
+    dy = (lat2 - lat1) * 111
+    dx = (lon2 - lon1) * 111 * math.cos(math.radians(lat1))
+    return math.hypot(dx, dy)
+
+
+def nearest_place_name(lat, lon, places: dict, fallback: str) -> str:
+    """서버의 도시 목록에서 20km 안에 있는 가장 가까운 도시 이름을 고른다."""
+    best_name, best_dist = fallback, 20.0
+    for name, (plat, plon) in places.items():
+        d = distance_km(lat, lon, plat, plon)
+        if d < best_dist:
+            best_name, best_dist = name, d
+    return best_name
+
+
+def get_location() -> tuple[float, float, str | None]:
+    """인터넷 주소(IP)로 현재 위치를 대략 알아낸다. 실패하면 기본 위치."""
+    try:
+        data = httpx.get("https://ipinfo.io/json", timeout=5).json()
+        if data.get("country") != "KR":  # 기상청 예보는 한국만 된다
+            raise ValueError("한국 밖 위치")
+        lat, lon = map(float, data["loc"].split(","))
+        return lat, lon, data.get("city")
+    except Exception:
+        return DEFAULT_LAT, DEFAULT_LON, None
+
+
+def get_weather(lat, lon):
+    """내 서버에서 오늘 요약, 지금 기온, 도시 목록을 받아온다."""
+    forecast = fetch_json("/forecast", {"lat": lat, "lon": lon, "hours": 1})
+    today = forecast["daily"][0]
+
+    try:
+        now_temp = fetch_json("/now", {"lat": lat, "lon": lon})["temperature"]
+    except Exception:
+        now_temp = None  # 지금 기온은 없어도 알림은 띄운다
+
+    try:
+        places = fetch_json("/cities")
+    except Exception:
+        places = {}
+
+    return today, now_temp, places
+
+
+def weather_emoji(summary: str) -> str:
+    """날씨 요약 글자를 보고 어울리는 이모지를 고른다."""
+    if "눈" in summary:
+        return "❄️"
+    if "소나기" in summary:
+        return "🌦️"
+    if "비" in summary:
+        return "🌧️"
+    if "흐림" in summary:
+        return "☁️"
+    if "구름" in summary:
+        return "⛅"
+    return "☀️"
+
+
+def greeting() -> str:
+    return f"안녕하세요 {NAME}님 👋" if NAME else "안녕하세요 👋"
+
+
+def build_message(city, today: dict, now_temp) -> tuple[str, str]:
+    """알림에 들어갈 제목과 본문을 만든다."""
+    summary = today["summary"]
+    lines = [f"오늘 {city} 날씨는 {weather_emoji(summary)} {summary}입니다."]
+    if now_temp is not None:
+        lines.append(f"지금 기온 {now_temp:.0f}℃")
+    if today["min_temp"] is not None and today["max_temp"] is not None:
+        lines.append(f"최저 {today['min_temp']:.0f}℃ / 최고 {today['max_temp']:.0f}℃")
+    if today["umbrella"]:
+        lines.append("☔ 우산 꼭 챙기세요!")
+    else:
+        lines.append("우산은 필요 없어요.")
+    return greeting(), "\n".join(lines)
+
+
+def main():
+    # PC를 막 켰을 때는 인터넷 연결이 늦을 수 있어서 몇 번 다시 시도한다.
+    for attempt in range(5):
+        try:
+            lat, lon, ip_city = get_location()
+            today, now_temp, places = get_weather(lat, lon)
+            break
+        except Exception:
+            if attempt == 4:
+                toast(greeting(), "날씨 정보를 가져오지 못했어요. 인터넷 연결을 확인해주세요.")
+                return
+            time.sleep(10)
+
+    city = nearest_place_name(lat, lon, places, fallback=ip_city or DEFAULT_CITY)
+    title, body = build_message(city, today, now_temp)
+    toast(title, body)
+
+if __name__ == "__main__":
+    main()
