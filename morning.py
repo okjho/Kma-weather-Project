@@ -14,11 +14,11 @@ DEFAULT_LAT, DEFAULT_LON = 37.5665, 126.9780
 #내 서버에 요청해서 JSON을 받는다#
 def fetch_json(path: str, params: dict | None = None):
 
-    reesp = httpx.get(SERVER + path, params=params, timeout=90)
+    resp = httpx.get(SERVER + path, params=params, timeout=90)
     resp.raise_for_status()
     return resp.json()
 
-def distance_km(lat1, lon1, lat2, lon2) -> float:
+def distance_km(lat1, lon1, lat2, lon2) -> floaat:
     """두 좌표 사이의 거리(km)를 대략 계산한다."""
     dy = (lat2 - lat1) * 111
     dx = (lon2 - lon1) * 111 * math.cos(math.radians(lat1))
