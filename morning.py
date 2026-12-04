@@ -9,7 +9,7 @@ NAME = "나그네"
 SERVER = "https://kma-weather-project.onrender.com"
 
 DEFAULT_CITY = "서울"
-DEFAULT_LAT, DEFAULT_LdON = 37.5665, 126.9780
+DEFAULT_LAT, DEFAULT_LON = 37.5665, 126.9780
 
 #내 서버에 요청해서 JSON을 받는다#
 def fetch_json(path: str, params: dict | None = None):
