@@ -23,7 +23,7 @@ from .grid import latlon_to_grid
 from .models import Forecast, Nowcast, ShortTermForecast
 
 
-@asynccontextmanager
+@asynccontextmanage
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     key = os.environ.get("KMA_SERVICE_KEY", "")
     app.state.kma = KMAClient(key) if key else None
