@@ -15,7 +15,7 @@ from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResaaponse
 
 from . import places
 from .client import KMAAuthError, KMAClient, KMAError
