@@ -1,0 +1,60 @@
+name: release
+
+# v로 시작하는 태그(예: v1.0.0)를 올리면
+# 1) 테스트 → 2) 윈도우에서 morning.exe 빌드 → 3) GitHub Releases에 자동 업로드
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:  # Actions 탭에서 손으로 돌려볼 수도 있다 (이때는 exe 파일만 만들고 릴리스는 안 만든다)
+
+permissions:
+  contents: write  # 릴리스를 만들고 파일을 올리려면 필요
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - run: pip install -e ".[dev]"
+      - run: pytest
+
+  build:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: pip install httpx win11toast pyinstaller
+
+      - name: Build morning.exe
+        # --onefile: exe 파일 하나로 / --noconsole: 검은 콘솔 창 안 띄움
+        run: pyinstaller --onefile --noconsole --name morning morning.py
+
+      - name: Upload exe (Actions 결과물)
+        uses: actions/upload-artifact@v4
+        with:
+          name: morning-exe
+          path: dist/morning.exe
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/morning.exe
+          generate_release_notes: true
+          body: |
+            ## 설치 방법
+            1. 아래 **Assets**에서 `morning.exe`를 내려받습니다.
+            2. 더블클릭하면 현재 위치의 오늘 날씨가 윈도우 알림으로 뜹니다.
+            3. PC를 켤 때마다 자동으로 보고 싶다면 `Win + R` → `shell:startup` 입력 → 열린 폴더에 `morning.exe`(또는 바로가기)를 넣으세요.
+
+            > 처음 실행 시 "Windows의 PC 보호" 창이 뜨면 **추가 정보 → 실행**을 누르세요. (코드 서명을 하지 않은 프로그램이라 뜨는 경고입니다)
+            > 서버가 잠들어 있으면 첫 알림까지 최대 1분 정도 걸릴 수 있습니다.

@@ -12,6 +12,29 @@
 - **인증 오류 처리**: JSON을 요청해도 XML로 오는 인증 오류를 해석해 `KMAAuthError`로 던집니다.
 - **캐시**: 같은 발표분·같은 격자는 10분간 재호출하지 않습니다 (일일 트래픽 제한 절약).
 
+## 🌅 morning.exe — PC 켜면 오늘 날씨 알림 (Windows)
+
+서비스키 없이 바로 쓸 수 있는 윈도우 프로그램입니다. 현재 위치(IP 기준)의 오늘 날씨·기온·우산 여부를 윈도우 알림으로 띄워줍니다.
+
+**다운로드:** [Releases 페이지](../../releases/latest)에서 `morning.exe`를 받으세요.
+
+1. `morning.exe` 더블클릭 → 알림이 뜹니다.
+2. PC를 켤 때마다 자동 실행하려면 `Win + R` → `shell:startup` → 열린 폴더에 `morning.exe`(또는 바로가기)를 넣으세요.
+
+> "Windows의 PC 보호" 창이 뜨면 **추가 정보 → 실행**을 누르세요 (코드 서명이 없는 프로그램이라 뜨는 경고).
+> 서버(Render 무료)가 잠들어 있으면 첫 알림까지 최대 1분 걸릴 수 있습니다.
+
+### 새 버전 배포하기 (개발자용)
+
+`v`로 시작하는 태그를 올리면 GitHub Actions가 테스트 → 윈도우에서 exe 빌드 → Releases 업로드까지 자동으로 합니다 (`.github/workflows/release.yml`).
+
+```powershell
+git checkout main
+git pull
+git tag v1.0.0
+git push origin v1.0.0
+```
+
 ## 1. 서비스키 발급
 
 1. [공공데이터포털](https://www.data.go.kr) 가입
