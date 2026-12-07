@@ -140,3 +140,23 @@ def test_main_shows_notification(monkeypatch):
     title, body = shown[0]
     assert "안녕하세요" in title
     assert "의정부" in body
+
+# ---------------------------------------------------------------- 이름 설정
+
+def test_load_name_reads_saved_file(tmp_path):
+    f = tmp_path / "name.txt"
+    f.write_text("  준형 \n", encoding="utf-8")
+    assert morning.load_name(f, ask=lambda: pytest.fail("묻지 않아야 함")) == "준형"
+
+
+def test_load_name_asks_once_and_saves(tmp_path):
+    f = tmp_path / "morning" / "name.txt"
+    assert morning.load_name(f, ask=lambda: "민지") == "민지"
+    assert f.read_text(encoding="utf-8") == "민지"
+    assert morning.load_name(f, ask=lambda: pytest.fail("다시 묻지 않아야 함")) == "민지"
+
+
+def test_load_name_cancel_saves_empty(tmp_path):
+    f = tmp_path / "name.txt"
+    assert morning.load_name(f, ask=lambda: "") == ""
+    assert morning.load_name(f, ask=lambda: pytest.fail("다시 묻지 않아야 함")) == ""

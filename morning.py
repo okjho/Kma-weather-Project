@@ -1,10 +1,16 @@
 """PC를 현재 위치의 날씨를 실시간으로 알려주는 프로젝트 오픈 API kEY 필요 없이 Render 서버로"""
 import math
+import os
 import time
+from pathlib import Path
 
 import httpx
 from win11toast import toast
-NAME = "나그네"
+NAME = ""  # main()에서 설정 파일을 읽어 채운다
+
+# 사용자 이름은 %APPDATA%\morning\name.txt 에 저장한다. (메모장으로 열어서 바꿀 수 있다)
+CONFIG_DIR = Path(os.environ.get("APPDATA", Path.home())) / "morning"
+NAME_FILE = CONFIG_DIR / "name.txt"
 
 SERVER = "https://kma-weather-project.onrender.com"
 
@@ -80,6 +86,43 @@ def weather_emoji(summary: str) -> str:
     return "☀️"
 
 
+def ask_name() -> str:
+    """처음 실행할 때 이름을 물어보는 창을 띄운다. 취소하면 빈 문자열."""
+    try:
+        import tkinter as tk
+        from tkinter import simpledialog
+
+        root = tk.Tk()
+        root.withdraw()
+        root.attributes("-topmost", True)
+        name = simpledialog.askstring(
+            "morning 날씨 알림",
+            "알림에서 불러드릴 이름을 입력해주세요.\n(나중에 바꾸려면 %APPDATA%\\morning\\name.txt 를 고치면 됩니다)",
+            parent=root,
+        )
+        root.destroy()
+        return (name or "").strip()
+    except Exception:
+        return ""
+
+
+def load_name(path: Path = NAME_FILE, ask=ask_name) -> str:
+    """저장된 이름을 읽는다. 처음이면 물어보고 저장한다."""
+    try:
+        return path.read_text(encoding="utf-8").strip()
+    except FileNotFoundError:
+        pass
+    except Exception:
+        return ""
+    name = ask()
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(name, encoding="utf-8")  # 취소해도 빈 파일을 만들어서 다시 묻지 않는다
+    except Exception:
+        pass
+    return name
+
+
 def greeting() -> str:
     return f"안녕하세요 {NAME}님 👋" if NAME else "안녕하세요 👋"
 
@@ -100,6 +143,9 @@ def build_message(city, today: dict, now_temp) -> tuple[str, str]:
 
 
 def main():
+    global NAME
+    NAME = load_name()
+
     # PC를 막 켰을 때는 인터넷 연결이 늦을 수 있어서 몇 번 다시 시도한다.
     for attempt in range(5):
         try:
