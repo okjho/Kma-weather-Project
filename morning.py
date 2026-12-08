@@ -2,6 +2,7 @@
 import math
 import os
 import time
+import traceback
 from pathlib import Path
 
 import httpx
@@ -11,6 +12,13 @@ NAME = ""  # main()에서 설정 파일을 읽어 채운다
 # 사용자 이름은 %APPDATA%\morning\name.txt 에 저장한다. (메모장으로 열어서 바꿀 수 있다)
 CONFIG_DIR = Path(os.environ.get("APPDATA", Path.home())) / "morning"
 NAME_FILE = CONFIG_DIR / "name.txt"
+LOG_FILE = CONFIG_DIR / "error.log"
+
+# 윈도우 알림은 "보내는 앱 ID(AUMID)"가 등록돼 있어야 뜬다.
+# win11toast 기본값은 "Python"인데, 파이썬이 설치되지 않은 PC에는 그 ID가 없어서 알림이 조용히 사라진다.
+# 그래서 우리 앱 ID를 사용자 레지스트리(HKCU)에 직접 등록하고 그 ID로 알림을 보낸다.
+APP_ID = "KmaWeather.Morning"
+APP_DISPLAY_NAME = "morning 날씨 알림"
 
 SERVER = "https://kma-weather-project.onrender.com"
 
@@ -123,6 +131,35 @@ def load_name(path: Path = NAME_FILE, ask=ask_name) -> str:
     return name
 
 
+def register_app_id() -> None:
+    """알림 보낼 앱 ID를 HKCU\\Software\\Classes\\AppUserModelId 아래에 등록한다 (관리자 권한 불필요)."""
+    import winreg
+
+    key_path = rf"Software\Classes\AppUserModelId\{APP_ID}"
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key_path) as key:
+        winreg.SetValueEx(key, "DisplayName", 0, winreg.REG_SZ, APP_DISPLAY_NAME)
+
+
+def notify(title: str, body: str) -> None:
+    """윈도우 알림을 띄운다."""
+    try:
+        register_app_id()
+        toast(title, body, app_id=APP_ID)
+    except Exception:
+        log_error()
+        toast(title, body)  # 등록에 실패하면 예전 방식으로라도 시도
+
+
+def log_error() -> None:
+    """콘솔 창이 없는 exe라 오류가 안 보이므로 %APPDATA%\\morning\\error.log 에 남긴다."""
+    try:
+        LOG_FILE.parent.mkdir(parents=True, exist_ok=True)
+        with LOG_FILE.open("a", encoding="utf-8") as f:
+            f.write(time.strftime("[%Y-%m-%d %H:%M:%S]\n") + traceback.format_exc() + "\n")
+    except Exception:
+        pass
+
+
 def greeting() -> str:
     return f"안녕하세요 {NAME}님 👋" if NAME else "안녕하세요 👋"
 
@@ -142,7 +179,7 @@ def build_message(city, today: dict, now_temp) -> tuple[str, str]:
     return greeting(), "\n".join(lines)
 
 
-def main():
+def run():
     global NAME
     NAME = load_name()
 
@@ -154,13 +191,22 @@ def main():
             break
         except Exception:
             if attempt == 4:
-                toast(greeting(), "날씨 정보를 가져오지 못했어요. 인터넷 연결을 확인해주세요.")
+                log_error()
+                notify(greeting(), "날씨 정보를 가져오지 못했어요. 인터넷 연결을 확인해주세요.")
                 return
             time.sleep(10)
 
     city = nearest_place_name(lat, lon, places, fallback=ip_city or DEFAULT_CITY)
     title, body = build_message(city, today, now_temp)
-    toast(title, body)
+    notify(title, body)
+
+
+def main():
+    try:
+        run()
+    except Exception:
+        log_error()
+
 
 if __name__ == "__main__":
     main()
