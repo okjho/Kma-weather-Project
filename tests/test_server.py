@@ -28,6 +28,16 @@ def test_grid_by_city(api):
     assert (r["nx"], r["ny"]) == (98, 76)
 
 
+def test_grid_by_busan(api):
+    r = api.get("/grid", params={"city": "부산"}).json()
+    assert r["name"] == "부산"
+
+
+#def test_grid_bi_busan(api):
+#   r = api.get("/grid", params={"city": "부산광역시"}).json()
+#   assert r["name"] == "부산"
+    
+
 def test_forecast_by_latlon(api):
     r = api.get("/forecast", params={"lat": 37.5665, "lon": 126.978, "hours": 3})
     assert r.status_code == 200
