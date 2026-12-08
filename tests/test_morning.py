@@ -128,18 +128,50 @@ def test_get_location_falls_back_outside_korea(monkeypatch):
 
 # ---------------------------------------------------------------- 전체 흐름
 
-def test_main_shows_notification(monkeypatch):
+@pytest.fixture
+def isolate_files(monkeypatch, tmp_path):
+    """테스트가 진짜 %APPDATA%·레지스트리·이름 입력창을 건드리지 않게 한다."""
+    monkeypatch.setattr(morning, "LOG_FILE", tmp_path / "error.log")
+    monkeypatch.setattr(morning, "register_app_id", lambda: None)
+    monkeypatch.setattr(morning, "load_name", lambda: "준형")
+
+
+def test_main_shows_notification(monkeypatch, isolate_files):
     shown = []
-    monkeypatch.setattr(morning, "toast", lambda title, body: shown.append((title, body)))
+    monkeypatch.setattr(morning, "toast", lambda title, body, **k: shown.append((title, body, k)))
     monkeypatch.setattr(morning, "get_location", lambda: (37.74, 127.04, "Uijeongbu-si"))
     monkeypatch.setattr(morning, "get_weather", lambda lat, lon: (make_today(), 3.0, PLACES))
 
     morning.main()
 
     assert len(shown) == 1
-    title, body = shown[0]
-    assert "안녕하세요" in title
+    title, body, kwargs = shown[0]
+    assert title == "안녕하세요 준형님 👋"
     assert "의정부" in body
+    # 파이썬 없는 PC에서도 알림이 뜨도록 우리 앱 ID로 보내야 한다
+    assert kwargs == {"app_id": morning.APP_ID}
+
+
+def test_notify_falls_back_when_registry_fails(monkeypatch, isolate_files):
+    shown = []
+
+    def broken():
+        raise OSError("레지스트리 실패")
+
+    monkeypatch.setattr(morning, "register_app_id", broken)
+    monkeypatch.setattr(morning, "toast", lambda title, body, **k: shown.append(k))
+    morning.notify("제목", "본문")
+    assert shown == [{}]
+    assert "레지스트리 실패" in morning.LOG_FILE.read_text(encoding="utf-8")
+
+
+def test_main_logs_unexpected_error_instead_of_crashing(monkeypatch, isolate_files):
+    def boom():
+        raise RuntimeError("예상 못한 오류")
+
+    monkeypatch.setattr(morning, "run", boom)
+    morning.main()  # 예외가 밖으로 나오면 안 된다
+    assert "예상 못한 오류" in morning.LOG_FILE.read_text(encoding="utf-8")
 
 # ---------------------------------------------------------------- 이름 설정
 
